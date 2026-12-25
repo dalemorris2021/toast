@@ -5,9 +5,12 @@ type token =
   | Plus
   | Eof
 
-let is_digit c = List.mem c ("0123456789" |> String.to_seq |> List.of_seq)
+let is_digit c =
+  match c with
+  |'0' .. '9' -> true
+  | _ -> false
 
-let is_whitespace c = List.mem c (" \r\n\t\x0C\x0B" |> String.to_seq |> List.of_seq)
+let is_whitespace c = Char.Ascii.is_white c
 
 let rec tokenize_helper src chars toks =
   match src with

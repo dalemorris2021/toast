@@ -2,12 +2,16 @@ exception ParseError of string
 
 type binop =
   | Add
+  | Sub
   | Mul
+  | Div
 
 let binop_of_token token =
   match token with
   | Token.Plus -> Some Add
+  | Token.Minus -> Some Sub
   | Token.Star -> Some Mul
+  | Token.Slash -> Some Div
   | _ -> None
 
 type expr =
@@ -20,13 +24,17 @@ let rec to_string expr =
   | Binop (op, x, y) ->
     (match op with
     | Add -> Printf.sprintf "%s+%s" (to_string x) (to_string y)
+    | Sub -> Printf.sprintf "%s-%s" (to_string x) (to_string y)
     | Mul -> Printf.sprintf "%s*%s" (to_string x) (to_string y)
+    | Div -> Printf.sprintf "%s/%s" (to_string x) (to_string y)
     )
 
 let infix_bp op =
   match op with
   | Token.Plus -> Some (1, 2)
+  | Token.Minus -> Some (1, 2)
   | Token.Star -> Some (3, 4)
+  | Token.Slash -> Some (3, 4)
   | _ -> None
 
 let rec eval ctx expr =
@@ -35,7 +43,9 @@ let rec eval ctx expr =
   | Binop (op, x, y) ->
     (match op with
     | Add -> (eval ctx x) + (eval ctx y)
+    | Sub -> (eval ctx x) - (eval ctx y)
     | Mul -> (eval ctx x) * (eval ctx y)
+    | Div -> (eval ctx x) / (eval ctx y)
     )
 
 let rec parse_expr min_bp tokens =

@@ -1,30 +1,70 @@
 exception ParseError of string
 
+type binop =
+  | Add
+  | Mul
+
+let binop_of_token token =
+  match token with
+  | Token.Plus -> Some Add
+  | Token.Star -> Some Mul
+  | _ -> None
+
 type expr =
   | Int of int
-  | Plus of expr * expr
+  | Binop of binop * expr * expr
+
+let rec to_string expr =
+  match expr with
+  | Int x -> Printf.sprintf "%d" x
+  | Binop (op, x, y) ->
+    (match op with
+    | Add -> Printf.sprintf "%s+%s" (to_string x) (to_string y)
+    | Mul -> Printf.sprintf "%s*%s" (to_string x) (to_string y)
+    )
+
+let infix_bp op =
+  match op with
+  | Token.Plus -> Some (1, 2)
+  | Token.Star -> Some (3, 4)
+  | _ -> None
 
 let rec eval ctx expr =
   match expr with
   | Int x -> x
-  | Plus (x, y) -> (eval ctx x) + (eval ctx y)
+  | Binop (op, x, y) ->
+    (match op with
+    | Add -> (eval ctx x) + (eval ctx y)
+    | Mul -> (eval ctx x) * (eval ctx y)
+    )
 
-let rec parse_expr toks =
-  let (lhs, rest) = parse_term toks in
-    parse_expr_rest lhs rest
+let rec parse_expr min_bp tokens =
+  let (lhs, rest) = parse_prefix min_bp tokens in
+    parse_infix min_bp lhs rest
 
-and parse_expr_rest acc toks =
-  match toks with
-  | Token.Plus :: rest -> let (rhs, rest) = parse_term rest in
-    parse_expr_rest (Plus (acc, rhs)) rest
-  | _ -> (acc, toks)
+and parse_prefix min_bp tokens =
+  match tokens with
+  | Token.Int x :: rest -> (Int x, rest)
+  | token :: _ -> raise (ParseError (Printf.sprintf "unexpected token in prefix position: %s" (Token.to_string token)))
+  | [] -> raise (ParseError "unexpected end of input")
 
-and parse_term (toks : Token.token list) : expr * Token.token list =
-  match toks with
-  | Token.Int n :: rest -> (Int n, rest)
-  | _ -> raise (ParseError "expected integer")
+and parse_infix min_bp lhs tokens =
+  match tokens with
+  | op :: rest ->
+    (match infix_bp op with
+    | None -> (lhs, tokens)
+    | Some (l_bp, r_bp) ->
+      if l_bp < min_bp
+      then (lhs, tokens)
+      else let rhs, rest = parse_expr r_bp rest in
+        (match binop_of_token op with
+        | None -> raise (ParseError (Printf.sprintf "unexpected token in infix position: %s" (Token.to_string op)))
+        | Some binop -> let new_lhs = Binop (binop, lhs, rhs) in
+          parse_infix min_bp new_lhs rest)
+    )
+  | _ -> (lhs, tokens)
 
-let parse toks =
-  match parse_expr toks with
+let parse tokens =
+  match parse_expr 0 tokens with
   | (ast, [Token.Eof]) -> ast
   | (_, _) -> raise (ParseError "unexpected trailing tokens")

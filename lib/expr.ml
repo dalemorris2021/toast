@@ -17,6 +17,8 @@ let binop_of_token token =
 type expr =
   | Int of int
   | Binop of binop * expr * expr
+  | Var of string
+  | Let of string * expr * expr
 
 let rec to_string expr =
   match expr with
@@ -28,6 +30,8 @@ let rec to_string expr =
     | Mul -> Printf.sprintf "%s*%s" (to_string x) (to_string y)
     | Div -> Printf.sprintf "%s/%s" (to_string x) (to_string y)
     )
+  | Var s -> Printf.sprintf "%s " s
+  | Let (s, e1, e2) -> Printf.sprintf "let %s = %s in %s" s (to_string e1) (to_string e2)
 
 let infix_bp op =
   match op with
@@ -40,21 +44,35 @@ let infix_bp op =
 let rec eval ctx expr =
   match expr with
   | Int x -> x
-  | Binop (op, x, y) ->
+  | Binop (op, e1, e2) ->
+    let (v1, v2) = (eval ctx e1, eval ctx e2) in
     (match op with
-    | Add -> (eval ctx x) + (eval ctx y)
-    | Sub -> (eval ctx x) - (eval ctx y)
-    | Mul -> (eval ctx x) * (eval ctx y)
-    | Div -> (eval ctx x) / (eval ctx y)
+    | Add -> v1 + v2
+    | Sub -> v1 - v2
+    | Mul -> v1 * v2
+    | Div -> v1 / v2
     )
+  | Var s -> List.assoc s ctx
+  | Let (s, e1, e2) ->
+    let v1 = eval ctx e1 in
+      eval ((s, v1)::ctx) e2
 
 let rec parse_expr min_bp tokens =
-  let (lhs, rest) = parse_prefix min_bp tokens in
+  match tokens with
+  | Token.Let :: Token.Ident name :: Token.Equal :: rest ->
+    let bound_expr, after_bound = parse_expr min_bp rest in
+      (match after_bound with
+      | Token.In :: after_in ->
+        let body_expr, remaining = parse_expr min_bp after_in in
+          (Let (name, bound_expr, body_expr), remaining)
+      | _ -> raise (ParseError "expected \"in\" after let binding"))
+  | _ -> let (lhs, rest) = parse_prefix min_bp tokens in
     parse_infix min_bp lhs rest
 
 and parse_prefix min_bp tokens =
   match tokens with
   | Token.Int x :: rest -> (Int x, rest)
+  | Token.Ident name :: rest -> (Var name, rest)
   | token :: _ -> raise (ParseError (Printf.sprintf "unexpected token in prefix position: %s" (Token.to_string token)))
   | [] -> raise (ParseError "unexpected end of input")
 
@@ -70,7 +88,8 @@ and parse_infix min_bp lhs tokens =
         (match binop_of_token op with
         | None -> raise (ParseError (Printf.sprintf "unexpected token in infix position: %s" (Token.to_string op)))
         | Some binop -> let new_lhs = Binop (binop, lhs, rhs) in
-          parse_infix min_bp new_lhs rest)
+          parse_infix min_bp new_lhs rest
+        )
     )
   | _ -> (lhs, tokens)
 

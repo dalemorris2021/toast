@@ -2,19 +2,27 @@ exception TokenizeError of string
 
 type token =
   | Int of int
+  | Ident of string
   | Plus
   | Minus
   | Star
   | Slash
+  | Let
+  | Equal
+  | In
   | Eof
 
 let to_string tok =
   match tok with
   | Int x -> Printf.sprintf "%d" x
+  | Ident s -> Printf.sprintf "%s" s
   | Plus -> "+"
   | Minus -> "-"
   | Star -> "*"
   | Slash -> "/"
+  | Let -> "let "
+  | Equal -> "="
+  | In -> " in "
   | Eof -> "EOF"
 
 let is_digit c =
@@ -22,18 +30,38 @@ let is_digit c =
   |'0' .. '9' -> true
   | _ -> false
 
+let is_alpha c =
+  match c with
+  | 'a' .. 'z' | 'A' .. 'Z' -> true
+  | _ -> false
+
+let is_ident_start c = is_alpha c || (fun x -> x == '_') c
+
+let is_ident_any c = is_ident_start c || is_digit c
+
 let is_whitespace c = Char.Ascii.is_white c
 
-let rec tokenize_helper src chars toks =
-  match src with
-  | h1::h2::rest when is_digit h1 && is_digit h2 -> tokenize_helper (h2::rest) (h1::chars) toks
-  | h::rest when is_digit h -> tokenize_helper rest [] ((Int (h::chars |> List.rev |> List.to_seq |> String.of_seq |> int_of_string))::toks)
-  | '+'::rest -> tokenize_helper rest [] (Plus::toks)
-  | '-'::rest -> tokenize_helper rest [] (Minus::toks)
-  | '*'::rest -> tokenize_helper rest [] (Star::toks)
-  | '/'::rest -> tokenize_helper rest [] (Slash::toks)
-  | h::rest when is_whitespace h -> tokenize_helper rest [] toks
-  | h::_ -> raise (TokenizeError (Printf.sprintf "unexpected character: %c" h))
-  | [] -> Eof::toks |> List.rev
+let tokenize_word word =
+  match word with
+  | "let" -> Let
+  | "in" -> In
+  | s -> Ident s
 
-let tokenize src = tokenize_helper (src |> String.to_seq |> List.of_seq) [] []
+let rec tokenize_helper chars toks src =
+  match src, chars with
+  | h1::h2::rest, _ when is_digit h1 && is_digit h2 -> tokenize_helper (h1::chars) toks (h2::rest)
+  | h::rest, _ when is_digit h -> tokenize_helper [] (Int ((h::chars) |> List.rev |> List.to_seq |> String.of_seq |> int_of_string) :: toks) rest
+  | h1::h2::rest, chars when chars == [] && is_ident_start h1 && is_ident_any h2 -> tokenize_helper (h1::chars) toks (h2::rest)
+  | h::rest, chars when chars == [] && is_ident_start h -> tokenize_helper [] (tokenize_word ((h::[]) |> List.rev |> List.to_seq |> String.of_seq) :: toks) rest
+  | h1::h2::rest, chars when chars != [] && is_ident_any h1 && is_ident_any h2 -> tokenize_helper (h1::chars) toks (h2::rest)
+  | h::rest, chars when chars != [] && is_ident_any h -> tokenize_helper [] (tokenize_word ((h::chars) |> List.rev |> List.to_seq |> String.of_seq)::toks) rest
+  | '+'::rest, _ -> tokenize_helper [] (Plus::toks) rest
+  | '-'::rest, _ -> tokenize_helper [] (Minus::toks) rest
+  | '*'::rest, _ -> tokenize_helper [] (Star::toks) rest
+  | '/'::rest, _ -> tokenize_helper [] (Slash::toks) rest
+  | '='::rest, _ -> tokenize_helper [] (Equal::toks) rest
+  | h::rest, _ when is_whitespace h -> tokenize_helper [] toks rest
+  | h::_, _ -> raise (TokenizeError (Printf.sprintf "unexpected character: %c" h))
+  | [], _ -> Eof::toks |> List.rev
+
+let tokenize src = tokenize_helper [] [] (src |> String.to_seq |> List.of_seq)

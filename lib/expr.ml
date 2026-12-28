@@ -1,4 +1,14 @@
 exception ParseError of string
+exception EvalError of string
+
+type value =
+  | Int of int
+  | Bool of bool
+
+let value_to_string v =
+  match v with
+  | Int x -> Printf.sprintf "%d" x
+  | Bool b -> Printf.sprintf "%b" b
 
 type unop =
   | Neg
@@ -18,7 +28,7 @@ let binop_of_token token =
   | _ -> None
 
 type expr =
-  | Int of int
+  | Value of value
   | Unop of unop * expr
   | Binop of binop * expr * expr
   | Var of string
@@ -26,19 +36,21 @@ type expr =
 
 let rec to_string expr =
   match expr with
-  | Int x -> Printf.sprintf "%d" x
-  | Unop (op, x) ->
-    (match op with
-    | Neg -> Printf.sprintf "-%s" (to_string x)
+  | Value v -> value_to_string v
+  | Unop (op, e) ->
+    (match op, e with
+    | Neg, Value (Int _) -> Printf.sprintf "-%s" (to_string e)
+    | _ -> "[error]"
     )
-  | Binop (op, x, y) ->
-    (match op with
-    | Add -> Printf.sprintf "%s+%s" (to_string x) (to_string y)
-    | Sub -> Printf.sprintf "%s-%s" (to_string x) (to_string y)
-    | Mul -> Printf.sprintf "%s*%s" (to_string x) (to_string y)
-    | Div -> Printf.sprintf "%s/%s" (to_string x) (to_string y)
+  | Binop (op, e1, e2) ->
+    (match op, e1, e2 with
+    | Add, Value (Int _), Value (Int _) -> Printf.sprintf "%s+%s" (to_string e1) (to_string e2)
+    | Sub, Value (Int _), Value (Int _) -> Printf.sprintf "%s-%s" (to_string e1) (to_string e2)
+    | Mul, Value (Int _), Value (Int _) -> Printf.sprintf "%s*%s" (to_string e1) (to_string e2)
+    | Div, Value (Int _), Value (Int _) -> Printf.sprintf "%s/%s" (to_string e1) (to_string e2)
+    | _ -> "[error]"
     )
-  | Var s -> Printf.sprintf "%s " s
+  | Var name -> Printf.sprintf "%s " name
   | Let (s, e1, e2) -> Printf.sprintf "let %s = %s in %s" s (to_string e1) (to_string e2)
 
 let prefix_bp op =
@@ -56,24 +68,26 @@ let infix_bp op =
 
 let rec eval ctx expr =
   match expr with
-  | Int x -> x
+  | Value v -> v
   | Unop (op, e) ->
     let v = eval ctx e in
-    (match op with
-    | Neg -> -v
-    )
+      (match op, v with
+      | Neg, Int x -> Int (-x)
+      | _ -> raise (EvalError "unexpected unary operation")
+      )
   | Binop (op, e1, e2) ->
     let (v1, v2) = (eval ctx e1, eval ctx e2) in
-    (match op with
-    | Add -> v1 + v2
-    | Sub -> v1 - v2
-    | Mul -> v1 * v2
-    | Div -> v1 / v2
+    (match op, v1, v2 with
+    | Add, Int x1, Int x2 -> Int (x1 + x2)
+    | Sub, Int x1, Int x2 -> Int (x1 - x2)
+    | Mul, Int x1, Int x2 -> Int (x1 * x2)
+    | Div, Int x1, Int x2 -> Int (x1 / x2)
+    | _ -> raise (EvalError "unexpected binary operation")
     )
-  | Var s -> List.assoc s ctx
-  | Let (s, e1, e2) ->
+  | Var name -> List.assoc name ctx
+  | Let (name, e1, e2) ->
     let v1 = eval ctx e1 in
-      eval ((s, v1)::ctx) e2
+      eval ((name, v1)::ctx) e2
 
 let rec parse_expr min_bp tokens =
   let (lhs, rest) = parse_prefix min_bp tokens in
@@ -81,7 +95,9 @@ let rec parse_expr min_bp tokens =
 
 and parse_prefix min_bp tokens =
   match tokens with
-  | Token.Int x :: rest -> (Int x, rest)
+  | Token.Int x :: rest -> (Value (Int x), rest)
+  | Token.True :: rest -> (Value (Bool true), rest)
+  | Token.False :: rest -> (Value (Bool false), rest)
   | Token.Ident name :: rest -> (Var name, rest)
   | Token.Minus :: rest ->
       (match (prefix_bp Token.Minus) with

@@ -12,6 +12,8 @@ type token =
   | In
   | LParen
   | RParen
+  | True
+  | False
   | Eof
 
 let to_string tok =
@@ -27,6 +29,8 @@ let to_string tok =
   | In -> " in "
   | LParen -> "("
   | RParen -> ")"
+  | True -> "true"
+  | False -> "false"
   | Eof -> "EOF"
 
 let is_digit c =
@@ -49,6 +53,8 @@ let tokenize_word word =
   match word with
   | "let" -> Let
   | "in" -> In
+  | "true" -> True
+  | "false" -> False
   | s -> Ident s
 
 let rec tokenize_helper chars toks src =

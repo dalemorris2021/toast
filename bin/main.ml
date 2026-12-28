@@ -15,4 +15,4 @@ let () =
     let src = read_file filename in
     let toks = Token.tokenize src in
     let ast = Expr.parse toks in
-    Printf.printf "%d\n" (Expr.eval [] ast)
+    Printf.printf "%s\n" (Expr.value_to_string (Expr.eval [] ast))

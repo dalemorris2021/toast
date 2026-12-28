@@ -25,6 +25,7 @@ type binop =
   | Sub
   | Mul
   | Div
+  | Mod
   | And
   | Or
   | Xor
@@ -35,6 +36,7 @@ let binop_of_token token =
   | Token.Minus -> Some Sub
   | Token.Star -> Some Mul
   | Token.Slash -> Some Div
+  | Token.Percent -> Some Mod
   | Token.And -> Some And
   | Token.Or -> Some Or
   | Token.Xor -> Some Xor
@@ -85,6 +87,7 @@ let infix_bp op =
   | Token.Minus -> Some (7, 8)
   | Token.Star -> Some (9, 10)
   | Token.Slash -> Some (9, 10)
+  | Token.Percent -> Some (9, 10)
   | _ -> None
 
 let rec eval ctx expr =
@@ -104,6 +107,7 @@ let rec eval ctx expr =
     | Sub, Int x1, Int x2 -> Int (x1 - x2)
     | Mul, Int x1, Int x2 -> Int (x1 * x2)
     | Div, Int x1, Int x2 -> Int (x1 / x2)
+    | Mod, Int x1, Int x2 -> Int (x1 mod x2)
     | And, Bool b1, Bool b2 -> Bool (b1 && b2)
     | Or, Bool b1, Bool b2 -> Bool (b1 || b2)
     | Xor, Bool b1, Bool b2 -> Bool (b1 <> b2)

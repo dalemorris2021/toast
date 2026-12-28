@@ -7,6 +7,7 @@ type token =
   | Minus
   | Star
   | Slash
+  | Percent
   | Let
   | Equal
   | In
@@ -28,6 +29,7 @@ let to_string tok =
   | Minus -> "-"
   | Star -> "*"
   | Slash -> "/"
+  | Percent -> "%"
   | Let -> "let "
   | Equal -> "="
   | In -> " in "
@@ -80,6 +82,7 @@ let rec tokenize_helper chars toks src =
   | '-'::rest, _ -> tokenize_helper [] (Minus::toks) rest
   | '*'::rest, _ -> tokenize_helper [] (Star::toks) rest
   | '/'::rest, _ -> tokenize_helper [] (Slash::toks) rest
+  | '%'::rest, _ -> tokenize_helper [] (Percent::toks) rest
   | '='::rest, _ -> tokenize_helper [] (Equal::toks) rest
   | '('::rest, _ -> tokenize_helper [] (LParen::toks) rest
   | ')'::rest, _ -> tokenize_helper [] (RParen::toks) rest

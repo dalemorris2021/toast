@@ -1,5 +1,8 @@
 exception ParseError of string
 
+type unop =
+  | Neg
+
 type binop =
   | Add
   | Sub
@@ -16,6 +19,7 @@ let binop_of_token token =
 
 type expr =
   | Int of int
+  | Unop of unop * expr
   | Binop of binop * expr * expr
   | Var of string
   | Let of string * expr * expr
@@ -23,6 +27,10 @@ type expr =
 let rec to_string expr =
   match expr with
   | Int x -> Printf.sprintf "%d" x
+  | Unop (op, x) ->
+    (match op with
+    | Neg -> Printf.sprintf "-%s" (to_string x)
+    )
   | Binop (op, x, y) ->
     (match op with
     | Add -> Printf.sprintf "%s+%s" (to_string x) (to_string y)
@@ -32,6 +40,11 @@ let rec to_string expr =
     )
   | Var s -> Printf.sprintf "%s " s
   | Let (s, e1, e2) -> Printf.sprintf "let %s = %s in %s" s (to_string e1) (to_string e2)
+
+let prefix_bp op =
+  match op with
+  | Token.Minus -> Some 7
+  | _ -> None
 
 let infix_bp op =
   match op with
@@ -44,6 +57,11 @@ let infix_bp op =
 let rec eval ctx expr =
   match expr with
   | Int x -> x
+  | Unop (op, e) ->
+    let v = eval ctx e in
+    (match op with
+    | Neg -> -v
+    )
   | Binop (op, e1, e2) ->
     let (v1, v2) = (eval ctx e1, eval ctx e2) in
     (match op with
@@ -65,6 +83,13 @@ and parse_prefix min_bp tokens =
   match tokens with
   | Token.Int x :: rest -> (Int x, rest)
   | Token.Ident name :: rest -> (Var name, rest)
+  | Token.Minus :: rest ->
+      (match (prefix_bp Token.Minus) with
+      | None -> raise (ParseError "unexpected \"-\" in prefix position")
+      | Some bp ->
+          let next_expr, rest' = parse_prefix bp rest in
+            (Unop (Neg, next_expr), rest')
+      )
   | Token.Let :: Token.Ident name :: Token.Equal :: rest ->
     let bound_expr, after_bound = parse_expr min_bp rest in
       (match after_bound with

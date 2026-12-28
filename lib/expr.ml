@@ -12,12 +12,22 @@ let value_to_string v =
 
 type unop =
   | Neg
+  | Not
+
+let unop_of_token token =
+  match token with
+  | Token.Minus -> Some Neg
+  | Token.Bang -> Some Not
+  | _ -> None
 
 type binop =
   | Add
   | Sub
   | Mul
   | Div
+  | And
+  | Or
+  | Xor
 
 let binop_of_token token =
   match token with
@@ -25,6 +35,9 @@ let binop_of_token token =
   | Token.Minus -> Some Sub
   | Token.Star -> Some Mul
   | Token.Slash -> Some Div
+  | Token.And -> Some And
+  | Token.Or -> Some Or
+  | Token.Xor -> Some Xor
   | _ -> None
 
 type expr =
@@ -40,6 +53,7 @@ let rec to_string expr =
   | Unop (op, e) ->
     (match op, e with
     | Neg, Value (Int _) -> Printf.sprintf "-%s" (to_string e)
+    | Not, Value (Bool _) -> Printf.sprintf "!%s" (to_string e)
     | _ -> "[error]"
     )
   | Binop (op, e1, e2) ->
@@ -48,6 +62,9 @@ let rec to_string expr =
     | Sub, Value (Int _), Value (Int _) -> Printf.sprintf "%s-%s" (to_string e1) (to_string e2)
     | Mul, Value (Int _), Value (Int _) -> Printf.sprintf "%s*%s" (to_string e1) (to_string e2)
     | Div, Value (Int _), Value (Int _) -> Printf.sprintf "%s/%s" (to_string e1) (to_string e2)
+    | And, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s and %s" (to_string e1) (to_string e2)
+    | Or, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s or %s" (to_string e1) (to_string e2)
+    | Xor, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s xor %s" (to_string e1) (to_string e2)
     | _ -> "[error]"
     )
   | Var name -> Printf.sprintf "%s " name
@@ -55,15 +72,19 @@ let rec to_string expr =
 
 let prefix_bp op =
   match op with
-  | Token.Minus -> Some 7
+  | Token.Minus -> Some 11
+  | Token.Bang -> Some 12
   | _ -> None
 
 let infix_bp op =
   match op with
-  | Token.Plus -> Some (1, 2)
-  | Token.Minus -> Some (1, 2)
-  | Token.Star -> Some (3, 4)
-  | Token.Slash -> Some (3, 4)
+  | Token.And -> Some (1, 2)
+  | Token.Xor -> Some (3, 4)
+  | Token.Or -> Some (5, 6)
+  | Token.Plus -> Some (7, 8)
+  | Token.Minus -> Some (7, 8)
+  | Token.Star -> Some (9, 10)
+  | Token.Slash -> Some (9, 10)
   | _ -> None
 
 let rec eval ctx expr =
@@ -73,6 +94,7 @@ let rec eval ctx expr =
     let v = eval ctx e in
       (match op, v with
       | Neg, Int x -> Int (-x)
+      | Not, Bool b -> Bool (not b)
       | _ -> raise (EvalError "unexpected unary operation")
       )
   | Binop (op, e1, e2) ->
@@ -82,6 +104,9 @@ let rec eval ctx expr =
     | Sub, Int x1, Int x2 -> Int (x1 - x2)
     | Mul, Int x1, Int x2 -> Int (x1 * x2)
     | Div, Int x1, Int x2 -> Int (x1 / x2)
+    | And, Bool b1, Bool b2 -> Bool (b1 && b2)
+    | Or, Bool b1, Bool b2 -> Bool (b1 || b2)
+    | Xor, Bool b1, Bool b2 -> Bool (b1 <> b2)
     | _ -> raise (EvalError "unexpected binary operation")
     )
   | Var name -> List.assoc name ctx
@@ -99,13 +124,6 @@ and parse_prefix min_bp tokens =
   | Token.True :: rest -> (Value (Bool true), rest)
   | Token.False :: rest -> (Value (Bool false), rest)
   | Token.Ident name :: rest -> (Var name, rest)
-  | Token.Minus :: rest ->
-      (match (prefix_bp Token.Minus) with
-      | None -> raise (ParseError "unexpected \"-\" in prefix position")
-      | Some bp ->
-          let next_expr, rest' = parse_prefix bp rest in
-            (Unop (Neg, next_expr), rest')
-      )
   | Token.Let :: Token.Ident name :: Token.Equal :: rest ->
     let bound_expr, after_bound = parse_expr min_bp rest in
       (match after_bound with
@@ -119,7 +137,16 @@ and parse_prefix min_bp tokens =
       | Token.RParen :: rest' -> inner_expr, rest'
       | _ -> raise (ParseError "expected \")\"")
       )
-  | token :: _ -> raise (ParseError (Printf.sprintf "unexpected token in prefix position: %s" (Token.to_string token)))
+  | op :: rest ->
+    (match (prefix_bp op) with
+    | None -> raise (ParseError "unexpected token in prefix position")
+    | Some bp ->
+        let next_expr, rest' = parse_prefix bp rest in
+          (match unop_of_token op with
+          | None -> raise (ParseError (Printf.sprintf "unexpected token in prefix position: %s" (Token.to_string op)))
+          | Some unop -> (Unop (unop, next_expr), rest')
+          )
+    )
   | [] -> raise (ParseError "unexpected end of input")
 
 and parse_infix min_bp lhs tokens =

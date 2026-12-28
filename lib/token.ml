@@ -14,6 +14,10 @@ type token =
   | RParen
   | True
   | False
+  | Bang
+  | And
+  | Or
+  | Xor
   | Eof
 
 let to_string tok =
@@ -31,6 +35,10 @@ let to_string tok =
   | RParen -> ")"
   | True -> "true"
   | False -> "false"
+  | Bang -> "!"
+  | And -> " and "
+  | Or -> " or "
+  | Xor -> " xor "
   | Eof -> "EOF"
 
 let is_digit c =
@@ -55,6 +63,9 @@ let tokenize_word word =
   | "in" -> In
   | "true" -> True
   | "false" -> False
+  | "and" -> And
+  | "or" -> Or
+  | "xor" -> Xor
   | s -> Ident s
 
 let rec tokenize_helper chars toks src =
@@ -72,6 +83,7 @@ let rec tokenize_helper chars toks src =
   | '='::rest, _ -> tokenize_helper [] (Equal::toks) rest
   | '('::rest, _ -> tokenize_helper [] (LParen::toks) rest
   | ')'::rest, _ -> tokenize_helper [] (RParen::toks) rest
+  | '!':: rest, _ -> tokenize_helper [] (Bang::toks) rest
   | h::rest, _ when is_whitespace h -> tokenize_helper [] toks rest
   | h::_, _ -> raise (TokenizeError (Printf.sprintf "unexpected character: %c" h))
   | [], _ -> Eof::toks |> List.rev

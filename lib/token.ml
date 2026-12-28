@@ -10,6 +10,8 @@ type token =
   | Let
   | Equal
   | In
+  | LParen
+  | RParen
   | Eof
 
 let to_string tok =
@@ -23,6 +25,8 @@ let to_string tok =
   | Let -> "let "
   | Equal -> "="
   | In -> " in "
+  | LParen -> "("
+  | RParen -> ")"
   | Eof -> "EOF"
 
 let is_digit c =
@@ -60,6 +64,8 @@ let rec tokenize_helper chars toks src =
   | '*'::rest, _ -> tokenize_helper [] (Star::toks) rest
   | '/'::rest, _ -> tokenize_helper [] (Slash::toks) rest
   | '='::rest, _ -> tokenize_helper [] (Equal::toks) rest
+  | '('::rest, _ -> tokenize_helper [] (LParen::toks) rest
+  | ')'::rest, _ -> tokenize_helper [] (RParen::toks) rest
   | h::rest, _ when is_whitespace h -> tokenize_helper [] toks rest
   | h::_, _ -> raise (TokenizeError (Printf.sprintf "unexpected character: %c" h))
   | [], _ -> Eof::toks |> List.rev

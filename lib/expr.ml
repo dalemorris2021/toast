@@ -58,7 +58,13 @@ let rec eval ctx expr =
       eval ((s, v1)::ctx) e2
 
 let rec parse_expr min_bp tokens =
+  let (lhs, rest) = parse_prefix min_bp tokens in
+    parse_infix min_bp lhs rest
+
+and parse_prefix min_bp tokens =
   match tokens with
+  | Token.Int x :: rest -> (Int x, rest)
+  | Token.Ident name :: rest -> (Var name, rest)
   | Token.Let :: Token.Ident name :: Token.Equal :: rest ->
     let bound_expr, after_bound = parse_expr min_bp rest in
       (match after_bound with
@@ -66,13 +72,12 @@ let rec parse_expr min_bp tokens =
         let body_expr, remaining = parse_expr min_bp after_in in
           (Let (name, bound_expr, body_expr), remaining)
       | _ -> raise (ParseError "expected \"in\" after let binding"))
-  | _ -> let (lhs, rest) = parse_prefix min_bp tokens in
-    parse_infix min_bp lhs rest
-
-and parse_prefix min_bp tokens =
-  match tokens with
-  | Token.Int x :: rest -> (Int x, rest)
-  | Token.Ident name :: rest -> (Var name, rest)
+  | Token.LParen :: rest ->
+    let inner_expr, after_expr = parse_expr 0 rest in
+      (match after_expr with
+      | Token.RParen :: rest' -> inner_expr, rest'
+      | _ -> raise (ParseError "expected \")\"")
+      )
   | token :: _ -> raise (ParseError (Printf.sprintf "unexpected token in prefix position: %s" (Token.to_string token)))
   | [] -> raise (ParseError "unexpected end of input")
 

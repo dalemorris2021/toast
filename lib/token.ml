@@ -9,8 +9,8 @@ type token =
   | Slash
   | Percent
   | Let
-  | Equal
   | In
+  | Equal
   | LParen
   | RParen
   | True
@@ -31,8 +31,8 @@ let to_string tok =
   | Slash -> "/"
   | Percent -> "%"
   | Let -> "let "
-  | Equal -> "="
   | In -> " in "
+  | Equal -> "="
   | LParen -> "("
   | RParen -> ")"
   | True -> "true"

@@ -1,1 +1,1 @@
-!(true and false or true xor false)
+!(true and false or true xor false) = false

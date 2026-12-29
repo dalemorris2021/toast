@@ -29,6 +29,7 @@ type binop =
   | And
   | Or
   | Xor
+  | Comp
 
 let binop_of_token token =
   match token with
@@ -40,6 +41,7 @@ let binop_of_token token =
   | Token.And -> Some And
   | Token.Or -> Some Or
   | Token.Xor -> Some Xor
+  | Token.Equal -> Some Comp
   | _ -> None
 
 type expr =
@@ -56,7 +58,7 @@ let rec to_string expr =
     (match op, e with
     | Neg, Value (Int _) -> Printf.sprintf "-%s" (to_string e)
     | Not, Value (Bool _) -> Printf.sprintf "!%s" (to_string e)
-    | _ -> "[error]"
+    | _, _ -> "unexpected unary operation"
     )
   | Binop (op, e1, e2) ->
     (match op, e1, e2 with
@@ -67,15 +69,16 @@ let rec to_string expr =
     | And, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s and %s" (to_string e1) (to_string e2)
     | Or, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s or %s" (to_string e1) (to_string e2)
     | Xor, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s xor %s" (to_string e1) (to_string e2)
-    | _ -> "[error]"
+    | Comp, Value _, Value _ -> Printf.sprintf "%s = %s" (to_string e1) (to_string e2)
+    | _ -> "unexpected binary operation"
     )
   | Var name -> Printf.sprintf "%s " name
   | Let (s, e1, e2) -> Printf.sprintf "let %s = %s in %s" s (to_string e1) (to_string e2)
 
 let prefix_bp op =
   match op with
-  | Token.Minus -> Some 11
-  | Token.Bang -> Some 12
+  | Token.Minus -> Some 14
+  | Token.Bang -> Some 13
   | _ -> None
 
 let infix_bp op =
@@ -83,11 +86,12 @@ let infix_bp op =
   | Token.And -> Some (1, 2)
   | Token.Xor -> Some (3, 4)
   | Token.Or -> Some (5, 6)
-  | Token.Plus -> Some (7, 8)
-  | Token.Minus -> Some (7, 8)
-  | Token.Star -> Some (9, 10)
-  | Token.Slash -> Some (9, 10)
-  | Token.Percent -> Some (9, 10)
+  | Token.Equal -> Some (7, 8)
+  | Token.Plus -> Some (9, 10)
+  | Token.Minus -> Some (9, 10)
+  | Token.Star -> Some (11, 12)
+  | Token.Slash -> Some (11, 12)
+  | Token.Percent -> Some (11, 12)
   | _ -> None
 
 let rec eval ctx expr =
@@ -111,6 +115,7 @@ let rec eval ctx expr =
     | And, Bool b1, Bool b2 -> Bool (b1 && b2)
     | Or, Bool b1, Bool b2 -> Bool (b1 || b2)
     | Xor, Bool b1, Bool b2 -> Bool (b1 <> b2)
+    | Comp, _, _ ->  Bool (v1 = v2)
     | _ -> raise (EvalError "unexpected binary operation")
     )
   | Var name -> List.assoc name ctx
@@ -144,12 +149,11 @@ and parse_prefix min_bp tokens =
   | op :: rest ->
     (match (prefix_bp op) with
     | None -> raise (ParseError "unexpected token in prefix position")
-    | Some bp ->
-        let next_expr, rest' = parse_prefix bp rest in
-          (match unop_of_token op with
-          | None -> raise (ParseError (Printf.sprintf "unexpected token in prefix position: %s" (Token.to_string op)))
-          | Some unop -> (Unop (unop, next_expr), rest')
-          )
+    | Some bp -> let next_expr, rest' = parse_expr bp rest in
+      (match unop_of_token op with
+      | None -> raise (ParseError (Printf.sprintf "unexpected token in prefix position: %s" (Token.to_string op)))
+      | Some unop -> (Unop (unop, next_expr), rest')
+      )
     )
   | [] -> raise (ParseError "unexpected end of input")
 

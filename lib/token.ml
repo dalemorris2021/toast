@@ -10,7 +10,7 @@ type token =
   | Percent
   | Let
   | In
-  | Equal
+  | Eq
   | LParen
   | RParen
   | True
@@ -19,6 +19,10 @@ type token =
   | And
   | Or
   | Xor
+  | Less
+  | LessEq
+  | Great
+  | GreatEq
   | Eof
 
 let to_string tok =
@@ -32,7 +36,7 @@ let to_string tok =
   | Percent -> "%"
   | Let -> "let "
   | In -> " in "
-  | Equal -> "="
+  | Eq -> " = "
   | LParen -> "("
   | RParen -> ")"
   | True -> "true"
@@ -41,6 +45,10 @@ let to_string tok =
   | And -> " and "
   | Or -> " or "
   | Xor -> " xor "
+  | Less -> " < "
+  | LessEq -> " <= "
+  | Great -> " > "
+  | GreatEq -> " >= "
   | Eof -> "EOF"
 
 let is_digit c =
@@ -83,10 +91,14 @@ let rec tokenize_helper chars toks src =
   | '*'::rest, _ -> tokenize_helper [] (Star::toks) rest
   | '/'::rest, _ -> tokenize_helper [] (Slash::toks) rest
   | '%'::rest, _ -> tokenize_helper [] (Percent::toks) rest
-  | '='::rest, _ -> tokenize_helper [] (Equal::toks) rest
+  | '='::rest, _ -> tokenize_helper [] (Eq::toks) rest
   | '('::rest, _ -> tokenize_helper [] (LParen::toks) rest
   | ')'::rest, _ -> tokenize_helper [] (RParen::toks) rest
-  | '!':: rest, _ -> tokenize_helper [] (Bang::toks) rest
+  | '!'::rest, _ -> tokenize_helper [] (Bang::toks) rest
+  | '<'::'='::rest, _ -> tokenize_helper [] (LessEq::toks) rest
+  | '<'::rest, _ -> tokenize_helper [] (Less::toks) rest
+  | '>'::'='::rest, _ -> tokenize_helper [] (GreatEq::toks) rest
+  | '>'::rest, _ -> tokenize_helper [] (Great::toks) rest
   | h::rest, _ when is_whitespace h -> tokenize_helper [] toks rest
   | h::_, _ -> raise (TokenizeError (Printf.sprintf "unexpected character: %c" h))
   | [], _ -> Eof::toks |> List.rev

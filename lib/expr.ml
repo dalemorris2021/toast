@@ -29,7 +29,11 @@ type binop =
   | And
   | Or
   | Xor
-  | Comp
+  | Eq
+  | Less
+  | LessEq
+  | Great
+  | GreatEq
 
 let binop_of_token token =
   match token with
@@ -41,7 +45,11 @@ let binop_of_token token =
   | Token.And -> Some And
   | Token.Or -> Some Or
   | Token.Xor -> Some Xor
-  | Token.Equal -> Some Comp
+  | Token.Eq -> Some Eq
+  | Token.Less -> Some Less
+  | Token.LessEq -> Some LessEq
+  | Token.Great -> Some Great
+  | Token.GreatEq -> Some GreatEq
   | _ -> None
 
 type expr =
@@ -69,7 +77,11 @@ let rec to_string expr =
     | And, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s and %s" (to_string e1) (to_string e2)
     | Or, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s or %s" (to_string e1) (to_string e2)
     | Xor, Value (Bool _), Value (Bool _) -> Printf.sprintf "%s xor %s" (to_string e1) (to_string e2)
-    | Comp, Value _, Value _ -> Printf.sprintf "%s = %s" (to_string e1) (to_string e2)
+    | Eq, Value _, Value _ -> Printf.sprintf "%s = %s" (to_string e1) (to_string e2)
+    | Less, Value (Int _), Value (Int _) -> Printf.sprintf "%s < %s" (to_string e1) (to_string e2)
+    | LessEq, Value (Int _), Value (Int _) -> Printf.sprintf "%s <= %s" (to_string e1) (to_string e2)
+    | Great, Value (Int _), Value (Int _) -> Printf.sprintf "%s > %s" (to_string e1) (to_string e2)
+    | GreatEq, Value (Int _), Value (Int _) -> Printf.sprintf "%s >= %s" (to_string e1) (to_string e2)
     | _ -> "unexpected binary operation"
     )
   | Var name -> Printf.sprintf "%s " name
@@ -83,10 +95,14 @@ let prefix_bp op =
 
 let infix_bp op =
   match op with
-  | Token.And -> Some (1, 2)
+  | Token.Or -> Some (1, 2)
   | Token.Xor -> Some (3, 4)
-  | Token.Or -> Some (5, 6)
-  | Token.Equal -> Some (7, 8)
+  | Token.And -> Some (5, 6)
+  | Token.Eq -> Some (7, 8)
+  | Token.Less -> Some (7, 8)
+  | Token.LessEq -> Some (7, 8)
+  | Token.Great -> Some (7, 8)
+  | Token.GreatEq -> Some (7, 8)
   | Token.Plus -> Some (9, 10)
   | Token.Minus -> Some (9, 10)
   | Token.Star -> Some (11, 12)
@@ -115,7 +131,11 @@ let rec eval ctx expr =
     | And, Bool b1, Bool b2 -> Bool (b1 && b2)
     | Or, Bool b1, Bool b2 -> Bool (b1 || b2)
     | Xor, Bool b1, Bool b2 -> Bool (b1 <> b2)
-    | Comp, _, _ ->  Bool (v1 = v2)
+    | Eq, _, _ ->  Bool (v1 = v2)
+    | Less, Int x1, Int x2 -> Bool (x1 < x2)
+    | LessEq, Int x1, Int x2 -> Bool (x1 <= x2)
+    | Great, Int x1, Int x2 -> Bool (x1 > x2)
+    | GreatEq, Int x1, Int x2 -> Bool (x1 >= x2)
     | _ -> raise (EvalError "unexpected binary operation")
     )
   | Var name -> List.assoc name ctx
@@ -133,7 +153,7 @@ and parse_prefix min_bp tokens =
   | Token.True :: rest -> (Value (Bool true), rest)
   | Token.False :: rest -> (Value (Bool false), rest)
   | Token.Ident name :: rest -> (Var name, rest)
-  | Token.Let :: Token.Ident name :: Token.Equal :: rest ->
+  | Token.Let :: Token.Ident name :: Token.Eq :: rest ->
     let bound_expr, after_bound = parse_expr min_bp rest in
       (match after_bound with
       | Token.In :: after_in ->

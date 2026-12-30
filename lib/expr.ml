@@ -58,6 +58,7 @@ type expr =
   | Binop of binop * expr * expr
   | Var of string
   | Let of string * expr * expr
+  | If of expr * expr * expr
 
 let rec to_string expr =
   match expr with
@@ -86,6 +87,7 @@ let rec to_string expr =
     )
   | Var name -> Printf.sprintf "%s " name
   | Let (s, e1, e2) -> Printf.sprintf "let %s = %s in %s" s (to_string e1) (to_string e2)
+  | If (c, e1, e2) -> Printf.sprintf "if %s then %s else %s" (to_string c) (to_string e1) (to_string e2)
 
 let prefix_bp op =
   match op with
@@ -142,6 +144,12 @@ let rec eval ctx expr =
   | Let (name, e1, e2) ->
     let v1 = eval ctx e1 in
       eval ((name, v1)::ctx) e2
+  | If (c, e1, e2) ->
+    let cond = (eval ctx c) in
+      (match cond with
+      | Bool b -> if b then (eval ctx e1) else (eval ctx e2)
+      | _ -> raise (EvalError "unexpected condition in if expression")
+      )
 
 let rec parse_expr min_bp tokens =
   let (lhs, rest) = parse_prefix min_bp tokens in
@@ -160,6 +168,19 @@ and parse_prefix min_bp tokens =
         let body_expr, remaining = parse_expr min_bp after_in in
           (Let (name, bound_expr, body_expr), remaining)
       | _ -> raise (ParseError "expected \"in\" after let binding"))
+  | Token.If :: after_if ->
+    let if_expr, after_if = parse_expr 0 after_if in
+      (match after_if with
+      | Token.Then :: after_then ->
+        let then_expr, after_then = parse_expr 0 after_then in
+          (match after_then with
+          | Token.Else :: after_else ->
+              let else_expr, after_else = parse_expr 0 after_else in
+                (If (if_expr, then_expr, else_expr), after_else)
+          | _ -> raise (ParseError "expected \"else\" after \"if\"")
+          )
+      | _ -> raise (ParseError "expected \"then\" after \"if\"")
+      )
   | Token.LParen :: rest ->
     let inner_expr, after_expr = parse_expr 0 rest in
       (match after_expr with

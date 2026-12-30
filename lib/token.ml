@@ -23,6 +23,9 @@ type token =
   | LessEq
   | Great
   | GreatEq
+  | If
+  | Then
+  | Else
   | Eof
 
 let to_string tok =
@@ -49,6 +52,9 @@ let to_string tok =
   | LessEq -> " <= "
   | Great -> " > "
   | GreatEq -> " >= "
+  | If -> "if "
+  | Then -> " then "
+  | Else -> " else "
   | Eof -> "EOF"
 
 let is_digit c =
@@ -76,6 +82,9 @@ let tokenize_word word =
   | "and" -> And
   | "or" -> Or
   | "xor" -> Xor
+  | "if" -> If
+  | "then" -> Then
+  | "else" -> Else
   | s -> Ident s
 
 let rec tokenize_helper chars toks src =

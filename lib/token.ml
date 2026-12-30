@@ -87,8 +87,15 @@ let tokenize_word word =
   | "else" -> Else
   | s -> Ident s
 
+let rec after_comment src =
+  match src with
+  | '*'::')'::rest -> rest
+  | _::rest -> after_comment rest
+  | _ -> raise (TokenizeError "expected ")
+
 let rec tokenize_helper chars toks src =
   match src, chars with
+  | '('::'*'::rest, _ -> tokenize_helper [] toks (after_comment rest)
   | h1::h2::rest, _ when is_digit h1 && is_digit h2 -> tokenize_helper (h1::chars) toks (h2::rest)
   | h::rest, _ when is_digit h -> tokenize_helper [] (Int ((h::chars) |> List.rev |> List.to_seq |> String.of_seq |> int_of_string) :: toks) rest
   | h1::h2::rest, chars when chars == [] && is_ident_start h1 && is_ident_any h2 -> tokenize_helper (h1::chars) toks (h2::rest)
